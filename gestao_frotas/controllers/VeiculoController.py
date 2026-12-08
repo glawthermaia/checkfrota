@@ -10,7 +10,7 @@ veiculo_dao = VeiculoDAO()
 @app.route("/veiculo/cadastro", methods=["GET", "POST"])
 @login_required
 def cadastro_veiculo():
-    return render_template("/veiculos/cad.html")
+    return render_template("veiculos/cad.html")
 
 @app.route("/veiculo/salvar", methods=["POST"])
 @login_required
@@ -47,7 +47,7 @@ def salvar_veiculo():
 def pre_editar_veiculo(id):
     veiculo = veiculo_dao.procurar_por_id(id)
     if veiculo:
-        return render_template("/veiculos/cad.html", obg=veiculo)
+        return render_template("veiculos/cad.html", veiculo=veiculo)
     return lista_veiculos("Veículo não encontrado!")
 
 @app.route("/veiculo/desativar/<int:id>", methods=["POST"])
@@ -64,7 +64,7 @@ def detalhar_veiculo(id, msg=None):
     if not veiculo:
         return lista_veiculos("Veículo não encontrado!")
     return render_template(
-        "/veiculos/prontuario.html",
+        "veiculos/detalhe.html",
         veiculo=veiculo,
         custo_total=veiculo.custo_total_manutencao,
         msg=msg
@@ -97,7 +97,7 @@ def lista_veiculos(msg=None):
     }
 
     return render_template(
-        "/veiculos/list.html",
+        "veiculos/list.html",
         veiculos=veiculos,
         kpis=kpis,
         filtros={

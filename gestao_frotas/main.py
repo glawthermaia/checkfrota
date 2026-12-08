@@ -8,7 +8,6 @@ from dao.AdministradorDAO import AdministradorDAO
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "CHECKFROTA_IFCE_SOBRAL"
 app.config["SWAGGER"] = {"produce_examples": True}
-swagger = Swagger(app)
 
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -53,6 +52,13 @@ from controllers.VeiculoController import *
 from controllers.VeiculoControllerRest import *
 from controllers.ManutencaoController import *
 from controllers.ManutencaoControllerRest import *
+
+if "api_listar_veiculos" not in app.view_functions:
+    init_veiculo_rest_routes(app)
+    init_manutencao_rest_routes(app)
+
+if "flasgger" not in app.blueprints:
+    swagger = Swagger(app)
 
 def criar_admin_padrao():
     if not admin_dao.listar():
