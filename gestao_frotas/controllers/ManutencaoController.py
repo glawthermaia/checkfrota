@@ -1,91 +1,61 @@
 from datetime import datetime
 from decimal import Decimal
-from flask import render_template, request, redirect, url_for
+from flask import render_template, request
 from flask_login import login_required
-from sqlalchemy.orm import sessionmaker
+from dao.VeiculoDAO import VeiculoDAO
+from dao.ManutencaoDAO import ManutencaoDAO
+from controllers.VeiculoController import prontuario_veiculo
+from main import app
 
-from models.Conexao import engine
-from models.Veiculo import Veiculo
-from models.RegistroManutencao import RegistroManutencao
+veiculo_dao = VeiculoDAO()
+manutencao_dao = ManutencaoDAO()
 
+@app.route("/manutencao/cadastro", methods=["GET"])
+@login_required
+def cadastro_manutencao():
+    veiculo_id = request.args.get("veiculo_id", type=int)
+    veiculos = veiculo_dao.listar()
+    return render_template("/manutencoes/cad.html", veiculos=veiculos, veiculo_id=veiculo_id)
 
-def init_manutencao_routes(app):
-    Session = sessionmaker(bind=engine)
+@app.route("/manutencao/salvar", methods=["POST"])
+@login_required
+def salvar_manutencao():
+    id_veiculo = int(request.form.get("id_veiculo"))
+    data_manutencao = datetime.strptime(request.form.get("data_manutencao"), "%Y-%m-%d").date()
+    odometro_km = int(request.form.get("odometro_km"))
+    tipo_manutencao = request.form.get("tipo_manutencao")
+    descricao_servico = request.form.get("descricao_servico")
+    custo = Decimal(request.form.get("custo").replace(",", "."))
 
-    @app.route("/manutencoes/novo/<int:id_veiculo>")
-    @login_required
-    def cadastro_manutencao(id_veiculo):
-        session = Session()
-        veiculo = session.query(Veiculo).filter_by(id=id_veiculo).first()
-        session.close()
+    if request.form.get("id"):
+        manutencao_dao.alterar(
+            manutencao_id=int(request.form.get("id")),
+            id_veiculo=id_veiculo, data_manutencao=data_manutencao,
+            odometro_km=odometro_km, tipo_manutencao=tipo_manutencao,
+            descricao_servico=descricao_servico, custo=custo
+        )
+        return prontuario_veiculo(id_veiculo, "Manutenção atualizada com sucesso!")
+    else:
+        manutencao_dao.inserir(
+            id_veiculo=id_veiculo, data_manutencao=data_manutencao,
+            odometro_km=odometro_km, tipo_manutencao=tipo_manutencao,
+            descricao_servico=descricao_servico, custo=custo
+        )
+        return prontuario_veiculo(id_veiculo, "Serviço de manutenção registrado com sucesso!")
 
-        if not veiculo:
-            return redirect(url_for("lista_veiculos", msg="Veículo não encontrado."))
+@app.route("/manutencao/editar/<int:id>")
+@login_required
+def pre_editar_manutencao(id):
+    registro = manutencao_dao.procurar_por_id(id)
+    veiculos = veiculo_dao.listar()
+    if registro:
+        return render_template("/manutencoes/cad.html", obg=registro, veiculos=veiculos, veiculo_id=registro.id_veiculo)
+    return prontuario_veiculo(1, "Registro de manutenção não encontrado.")
 
-        return render_template("manutencoes/cad.html", veiculo=veiculo, manutencao=None)
-
-    @app.route("/manutencoes/editar/<int:id>")
-    @login_required
-    def pre_editar_manutencao(id):
-        session = Session()
-        manutencao = session.query(RegistroManutencao).filter_by(id=id).first()
-        if not manutencao:
-            session.close()
-            return redirect(url_for("lista_veiculos", msg="Registro de manutenção não encontrado."))
-
-        veiculo = session.query(Veiculo).filter_by(id=manutencao.id_veiculo).first()
-        session.close()
-        return render_template("manutencoes/cad.html", veiculo=veiculo, manutencao=manutencao)
-
-    @app.route("/manutencoes/salvar", methods=["POST"])
-    @login_required
-    def salvar_manutencao():
-        session = Session()
-        id_manutencao = request.form.get("id")
-        id_veiculo = int(request.form.get("id_veiculo"))
-        data_manutencao = datetime.strptime(request.form.get("data_manutencao"), "%Y-%m-%d").date()
-        odometro_km = int(request.form.get("odometro_km"))
-        tipo_manutencao = request.form.get("tipo_manutencao", "").strip()
-        descricao_servico = request.form.get("descricao_servico", "").strip()
-        custo = Decimal(request.form.get("custo").replace(",", "."))
-
-        if id_manutencao:
-            m = session.query(RegistroManutencao).filter_by(id=int(id_manutencao)).first()
-            if m:
-                m.data_manutencao = data_manutencao
-                m.odometro_km = odometro_km
-                m.tipo_manutencao = tipo_manutencao
-                m.descricao_servico = descricao_servico
-                m.custo = custo
-            msg = "Registro de manutenção atualizado com sucesso!"
-        else:
-            nova = RegistroManutencao(
-                id_veiculo=id_veiculo,
-                data_manutencao=data_manutencao,
-                odometro_km=odometro_km,
-                tipo_manutencao=tipo_manutencao,
-                descricao_servico=descricao_servico,
-                custo=custo,
-            )
-            session.add(nova)
-            msg = "Manutenção registrada com sucesso!"
-
-        session.commit()
-        session.close()
-        return redirect(url_for("detalhar_veiculo", id=id_veiculo, msg=msg))
-
-    @app.route("/manutencoes/deletar/<int:id>")
-    @login_required
-    def deletar_manutencao(id):
-        session = Session()
-        m = session.query(RegistroManutencao).filter_by(id=id).first()
-        if m:
-            id_veiculo = m.id_veiculo
-            session.delete(m)
-            session.commit()
-            session.close()
-            return redirect(
-                url_for("detalhar_veiculo", id=id_veiculo, msg="Registro de manutenção excluído.")
-            )
-        session.close()
-        return redirect(url_for("lista_veiculos"))
+@app.route("/manutencao/deletar/<int:id>")
+@login_required
+def deletar_manutencao(id):
+    veiculo_id = manutencao_dao.apagar(id)
+    if veiculo_id:
+        return prontuario_veiculo(veiculo_id, "Registro de manutenção excluído com sucesso!")
+    return prontuario_veiculo(1, "Registro não encontrado.")
