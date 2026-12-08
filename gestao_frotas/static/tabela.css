@@ -69,3 +69,15 @@
     color: #0b2240;
     border: 1px solid #bae6fd;
 }
+
+.tabela-customizada tbody tr:nth-child(odd) {
+    background-color: #ffffff;
+}
+
+.tabela-customizada tbody tr:nth-child(even) {
+    background-color: #f1f5f9;
+}
+
+.tabela-customizada tbody tr:hover {
+    background-color: #e2e8f0;
+}

@@ -1,69 +1,48 @@
-from flask import render_template, request, redirect, url_for
+from flask import render_template, request
 from flask_login import login_required
-from sqlalchemy.orm import sessionmaker
-from werkzeug.security import generate_password_hash
-from models.Conexao import engine
-from models.Usuario import Usuario
+from dao.AdministradorDAO import AdministradorDAO
+from main import app
 
+admin_dao = AdministradorDAO()
 
-def init_usuario_routes(app):
-    Session = sessionmaker(bind=engine)
+@app.route("/usuario/cadastro", methods=["GET", "POST"])
+def cadastro_usuario():
+    return render_template("/usuarios/cad.html")
 
-    @app.route("/usuarios")
-    @login_required
-    def lista_usuarios():
-        session = Session()
-        usuarios = session.query(Usuario).all()
-        session.close()
-        return render_template("usuarios/list.html", usuarios=usuarios)
+@app.route("/usuario/salvar", methods=["POST"])
+def salvar_usuario():
+    if request.form.get("id"):
+        admin_dao.alterar(
+            admin_id=int(request.form.get("id")),
+            nome=request.form.get("nome"),
+            usuario=request.form.get("usuario")
+        )
+        return lista_usuarios("Usuário editado com sucesso!")
+    else:
+        admin_dao.inserir(
+            nome=request.form.get("nome"),
+            usuario=request.form.get("usuario"),
+            senha=request.form.get("senha")
+        )
+        return render_template("login.html", msg="Usuário cadastrado! Faça login para continuar.")
 
-    @app.route("/usuarios/novo")
-    def cadastro_usuario():
-        return render_template("usuarios/cad.html", usuario=None)
+@app.route("/usuario/deletar/<int:id>")
+@login_required
+def deletar_usuario(id):
+    if admin_dao.apagar(id):
+        return lista_usuarios("Usuário apagado com sucesso!")
+    return lista_usuarios("Usuário não existe!")
 
-    @app.route("/usuarios/editar/<int:id>")
-    @login_required
-    def pre_editar_usuario(id):
-        session = Session()
-        usuario = session.query(Usuario).filter_by(id=id).first()
-        session.close()
-        return render_template("usuarios/cad.html", usuario=usuario)
+@app.route("/usuario/editar/<int:id>")
+@login_required
+def pre_editar_usuario(id):
+    user = admin_dao.procurar_por_id(id)
+    if user:
+        return render_template("/usuarios/cad.html", usuario=user)
+    return lista_usuarios("Usuário não existe!")
 
-    @app.route("/usuarios/salvar", methods=["POST"])
-    def salvar_usuario():
-        session = Session()
-        id_usuario = request.form.get("id")
-        nome = request.form.get("nome")
-        usuario_email = request.form.get("usuario")
-        senha = request.form.get("senha")
-
-        if id_usuario:
-            u = session.query(Usuario).filter_by(id=int(id_usuario)).first()
-            if u:
-                u.nome = nome
-                u.usuario = usuario_email
-                if senha:
-                    u.senha = generate_password_hash(senha)
-        else:
-            novo = Usuario(
-                id=None,
-                usuario=usuario_email,
-                nome=nome,
-                senha=generate_password_hash(senha),
-            )
-            session.add(novo)
-
-        session.commit()
-        session.close()
-        return redirect(url_for("login"))
-
-    @app.route("/usuarios/deletar/<int:id>")
-    @login_required
-    def deletar_usuario(id):
-        session = Session()
-        u = session.query(Usuario).filter_by(id=id).first()
-        if u:
-            session.delete(u)
-            session.commit()
-        session.close()
-        return redirect(url_for("lista_usuarios"))
+@app.route("/usuarios")
+@login_required
+def lista_usuarios(msg=None):
+    usuarios = admin_dao.listar()
+    return render_template("usuarios/list.html", usuarios=usuarios, msg=msg)
