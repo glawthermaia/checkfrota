@@ -5,6 +5,8 @@ from models.Veiculo import Veiculo
 
 
 class VeiculoDAO:
+    STATUS_PERMITIDOS = ("Ativo", "Em Manutenção", "Inativo", "Vendido")
+
     def inserir(
         self,
         placa: str,
@@ -24,7 +26,7 @@ class VeiculoDAO:
                 ano_fabricacao=ano_fabricacao,
                 chassi=chassi.strip().upper(),
                 data_aquisicao=data_aquisicao,
-                status=status,
+                status=status if status in self.STATUS_PERMITIDOS else "Ativo",
             )
             session.add(veiculo)
             session.commit()
@@ -88,9 +90,28 @@ class VeiculoDAO:
             veiculo.ano_fabricacao = ano_fabricacao
             veiculo.chassi = chassi.strip().upper()
             veiculo.data_aquisicao = data_aquisicao
-            veiculo.status = status
+            if status in self.STATUS_PERMITIDOS:
+                veiculo.status = status
             session.commit()
             return True
+        except Exception as erro:
+            session.rollback()
+            raise erro
+        finally:
+            session.close()
+
+    def atualizar_status(self, veiculo_id: int, novo_status: str) -> tuple[bool, str]:
+        if novo_status not in self.STATUS_PERMITIDOS:
+            return False, f"Status inválido: {novo_status}."
+
+        session = Session()
+        try:
+            veiculo = session.get(Veiculo, veiculo_id)
+            if not veiculo:
+                return False, "Veículo não encontrado."
+            veiculo.status = novo_status
+            session.commit()
+            return True, f"Status do veículo {veiculo.placa} alterado para {novo_status}."
         except Exception as erro:
             session.rollback()
             raise erro

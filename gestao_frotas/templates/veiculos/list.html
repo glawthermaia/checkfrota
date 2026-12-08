@@ -19,22 +19,23 @@
 
         <!-- Consulta Rápida por Placa ou ID -->
         <form action="{{ url_for('buscar_veiculo') }}" method="get" style="display: flex; gap: 0.5rem; margin-bottom: 1rem; align-items: center;">
-            <input type="text" name="termo" placeholder="Buscar por Placa ou ID (ex: PMB4A12 ou 1)" style="max-width: 340px;">
+            <input type="text" name="termo" value="{{ filtros.termo if filtros else '' }}" placeholder="Buscar por Placa ou ID (ex: PMB4A12 ou 1)" style="max-width: 340px;">
             <input type="submit" value="Consultar Ativo">
             <a href="{{ url_for('cadastro_veiculo') }}" style="margin-left: auto; background: #f9690e; color: #fff; padding: 0.58rem 1.1rem; border-radius: 6px; text-decoration: none; font-weight: bold;">+ Novo Veículo</a>
         </form>
 
         <!-- Filtros por Status, Marca e Modelo -->
+        {% set status_atual = filtros.status if filtros else '' %}
         <form action="{{ url_for('lista_veiculos') }}" method="get" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; background: #f8fafc; padding: 0.8rem; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 1.2rem;">
             <select name="status" style="padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 6px;">
                 <option value="">Todos os Status</option>
-                <option value="Ativo" {% if filtro_status == 'Ativo' %}selected{% endif %}>Ativo</option>
-                <option value="Em Manutenção" {% if filtro_status == 'Em Manutenção' %}selected{% endif %}>Em Manutenção</option>
-                <option value="Inativo" {% if filtro_status == 'Inativo' %}selected{% endif %}>Inativo</option>
-                <option value="Vendido" {% if filtro_status == 'Vendido' %}selected{% endif %}>Vendido</option>
+                <option value="Ativo" {% if status_atual == 'Ativo' %}selected{% endif %}>Ativo</option>
+                <option value="Em Manutenção" {% if status_atual == 'Em Manutenção' %}selected{% endif %}>Em Manutenção</option>
+                <option value="Inativo" {% if status_atual == 'Inativo' %}selected{% endif %}>Inativo</option>
+                <option value="Vendido" {% if status_atual == 'Vendido' %}selected{% endif %}>Vendido</option>
             </select>
-            <input type="text" name="marca" value="{{ filtro_marca }}" placeholder="Filtrar por Marca" style="max-width: 200px;">
-            <input type="text" name="modelo" value="{{ filtro_modelo }}" placeholder="Filtrar por Modelo" style="max-width: 200px;">
+            <input type="text" name="marca" value="{{ filtros.marca if filtros else '' }}" placeholder="Filtrar por Marca" style="max-width: 200px;">
+            <input type="text" name="modelo" value="{{ filtros.modelo if filtros else '' }}" placeholder="Filtrar por Modelo" style="max-width: 200px;">
             <input type="submit" value="Filtrar">
             <a href="{{ url_for('lista_veiculos') }}" style="color: #475569; text-decoration: none; font-size: 14px; font-weight: bold;">Limpar</a>
         </form>
@@ -59,7 +60,20 @@
                     <td><strong>{{ v.placa }}</strong></td>
                     <td>{{ v.marca }} {{ v.modelo }}</td>
                     <td>{{ v.ano_fabricacao }}</td>
-                    <td>{{ v.status }}</td>
+                    <td>
+                        <form action="{{ url_for('desativar_veiculo', id=v.id) }}" method="post" style="margin: 0;">
+                            <select name="status" onchange="this.form.submit()" style="padding: 0.3rem 0.45rem; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600;
+                                {% if v.status == 'Ativo' %}background: #dcfce7; color: #166534;
+                                {% elif v.status == 'Em Manutenção' %}background: #fef3c7; color: #92400e;
+                                {% elif v.status == 'Vendido' %}background: #e0e7ff; color: #3730a3;
+                                {% else %}background: #fee2e2; color: #991b1b;{% endif %}">
+                                <option value="Ativo" {% if v.status == 'Ativo' %}selected{% endif %}>Ativo</option>
+                                <option value="Em Manutenção" {% if v.status == 'Em Manutenção' %}selected{% endif %}>Em Manutenção</option>
+                                <option value="Inativo" {% if v.status == 'Inativo' %}selected{% endif %}>Inativo</option>
+                                <option value="Vendido" {% if v.status == 'Vendido' %}selected{% endif %}>Vendido</option>
+                            </select>
+                        </form>
+                    </td>
                     <td>{{ v.manutencoes|length }}</td>
                     <td>R$ {{ "%.2f"|format(v.custo_total_manutencao) }}</td>
                     <td>

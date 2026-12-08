@@ -7,6 +7,7 @@ from main import app
 
 veiculo_dao = VeiculoDAO()
 
+@app.route("/veiculos/novo", methods=["GET", "POST"])
 @app.route("/veiculo/cadastro", methods=["GET", "POST"])
 @login_required
 def cadastro_veiculo():
@@ -50,10 +51,15 @@ def pre_editar_veiculo(id):
         return render_template("veiculos/cad.html", veiculo=veiculo)
     return lista_veiculos("Veículo não encontrado!")
 
-@app.route("/veiculo/desativar/<int:id>", methods=["POST"])
+@app.route("/veiculo/status/<int:id>", methods=["GET", "POST"])
+@app.route("/veiculo/desativar/<int:id>", methods=["GET", "POST"])
 @login_required
 def desativar_veiculo(id):
-    _, mensagem = veiculo_dao.apagar(id)
+    novo_status = request.values.get("status", "").strip()
+    if novo_status:
+        _, mensagem = veiculo_dao.atualizar_status(id, novo_status)
+    else:
+        _, mensagem = veiculo_dao.apagar(id)
     return lista_veiculos(mensagem)
 
 @app.route("/veiculo/detalhar/<int:id>")
@@ -81,18 +87,34 @@ def buscar_veiculo():
 @app.route("/veiculos", methods=["GET", "POST"])
 @login_required
 def lista_veiculos(msg=None):
-    filtro_placa = request.values.get("placa", "")
-    filtro_status = request.values.get("status", "")
-    filtro_marca = request.values.get("marca", "")
-    filtro_modelo = request.values.get("modelo", "")
+    termo = (
+        request.values.get("termo")
+        or request.values.get("busca")
+        or request.values.get("q")
+        or request.values.get("consulta")
+        or request.values.get("placa_id")
+        or ""
+    ).strip()
 
-    veiculos = veiculo_dao.listar(filtro_placa, filtro_status, filtro_marca, filtro_modelo)
+    filtro_placa = (request.values.get("placa") or termo).strip()
+    filtro_status = request.values.get("status", "").strip()
+    filtro_marca = request.values.get("marca", "").strip()
+    filtro_modelo = request.values.get("modelo", "").strip()
+
     todos = veiculo_dao.listar()
+
+    if filtro_placa.isdigit():
+        encontrado = veiculo_dao.procurar_por_id(int(filtro_placa))
+        veiculos = [encontrado] if encontrado else []
+    else:
+        veiculos = veiculo_dao.listar(filtro_placa, filtro_status, filtro_marca, filtro_modelo)
 
     kpis = {
         "total": len(todos),
         "ativos": sum(1 for v in todos if v.status == "Ativo"),
         "manutencao": sum(1 for v in todos if v.status == "Em Manutenção"),
+        "inativos": sum(1 for v in todos if v.status == "Inativo"),
+        "vendidos": sum(1 for v in todos if v.status == "Vendido"),
         "custo_geral": sum(v.custo_total_manutencao for v in todos)
     }
 
@@ -101,6 +123,7 @@ def lista_veiculos(msg=None):
         veiculos=veiculos,
         kpis=kpis,
         filtros={
+            "termo": termo,
             "placa": filtro_placa,
             "status": filtro_status,
             "marca": filtro_marca,
